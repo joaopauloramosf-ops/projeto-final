@@ -270,66 +270,6 @@ if len(num_cols) > 0:
 else:
     print("\nNenhuma coluna numérica encontrada para média/mediana/mín/máx.")
 
-
-
-
-
-import cartopy.crs as ccrs
-import cartopy.feature as cfeature
-
-
-
-resumo = df_q2[df_q2["region_name"].isin(["Americas", "Europe"])]["region_name"].value_counts()
-
-coords = {
-    "Americas": (-98.0, 39.0),
-    "Europe": (5.0, 50.0),
-}
-cores = {
-    "Americas": "#38bdf8",
-    "Europe": "#f97316",
-}
-max_val = max(int(resumo.max()), 1) if not resumo.empty else 1
-
-fig = plt.figure(figsize=(11, 6), facecolor="#0f172a")
-ax = plt.axes(projection=ccrs.PlateCarree())
-ax.set_facecolor("#0f172a")
-ax.set_extent([-130.0, 15.5, 15.0, 70.0], crs=ccrs.PlateCarree())
-
-ax.add_feature(cfeature.LAND, facecolor="#1e293b", edgecolor="#475569", linewidth=0.6)
-ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
-ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.6)
-ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.4)
-
-for regiao, (lon, lat) in coords.items():
-    total = int(resumo.get(regiao, 0))
-    tamanho = 550 + (total / max_val) * 2200
-
-    ax.scatter(
-        lon, lat, s=tamanho, color=cores[regiao],
-        edgecolors="#ffffff", linewidth=1.6, alpha=0.92,
-        transform=ccrs.PlateCarree(), zorder=5
-    )
-    ax.text(
-        lon, lat, str(total),
-        color="#0f172a", fontsize=12, fontweight="bold",
-        ha="center", va="center", transform=ccrs.PlateCarree(), zorder=6
-    )
-    ax.text(
-        lon, lat - 8.5, regiao,
-        color="#f8fafc", fontsize=9.5, fontweight="bold",
-        ha="center", va="top", transform=ccrs.PlateCarree(), zorder=6
-    )
-
-ax.set_title("Funcionários por Região — Americas e Europe", color="#f8fafc", fontsize=12, pad=10)
-
-out_dir = base_dir / "output"
-out_dir.mkdir(exist_ok=True)
-fig.savefig(out_dir / "04_mapa_circulos_na_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
-plt.show()
-plt.close(fig)
-
-
 from difflib import SequenceMatcher
 
 def montar_nome_e_salario(df):
@@ -476,3 +416,201 @@ tabela_unica_5 = pd.concat([t3_q2, t1_fora], ignore_index=True).drop_duplicates(
 
 print("\n=== 5) TABELA ÚNICA (DIFERENÇAS ENTRE QUERY_1 E QUERY_2) ===")
 print(tabela_unica_5.to_string(index=False))
+
+
+
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+
+
+
+resumo = df_q2[df_q2["region_name"].isin(["Americas", "Europe"])]["region_name"].value_counts()
+
+coords = {
+    "Americas": (-98.0, 39.0),
+    "Europe": (5.0, 50.0),
+}
+cores = {
+    "Americas": "#38bdf8",
+    "Europe": "#f97316",
+}
+max_val = max(int(resumo.max()), 1) if not resumo.empty else 1
+
+fig = plt.figure(figsize=(11, 6), facecolor="#0f172a")
+ax = plt.axes(projection=ccrs.PlateCarree())
+ax.set_facecolor("#0f172a")
+ax.set_extent([-130.0, 15.5, 15.0, 70.0], crs=ccrs.PlateCarree())
+
+ax.add_feature(cfeature.LAND, facecolor="#1e293b", edgecolor="#475569", linewidth=0.6)
+ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
+ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.6)
+ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.4)
+
+for regiao, (lon, lat) in coords.items():
+    total = int(resumo.get(regiao, 0))
+    tamanho = 550 + (total / max_val) * 2200
+
+    ax.scatter(
+        lon, lat, s=tamanho, color=cores[regiao],
+        edgecolors="#ffffff", linewidth=1.6, alpha=0.92,
+        transform=ccrs.PlateCarree(), zorder=5
+    )
+    ax.text(
+        lon, lat, str(total),
+        color="#0f172a", fontsize=12, fontweight="bold",
+        ha="center", va="center", transform=ccrs.PlateCarree(), zorder=6
+    )
+    ax.text(
+        lon, lat - 8.5, regiao,
+        color="#f8fafc", fontsize=9.5, fontweight="bold",
+        ha="center", va="top", transform=ccrs.PlateCarree(), zorder=6
+    )
+
+ax.set_title("Funcionários por Região — Americas e Europe", color="#f8fafc", fontsize=12, pad=10)
+
+out_dir = base_dir / "output"
+out_dir.mkdir(exist_ok=True)
+fig.savefig(out_dir / "04_mapa_circulos_na_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+plt.show()
+plt.close(fig)
+
+
+
+
+
+
+df_am = df_q2[df_q2["region_name"].astype(str).str.strip() == "Americas"].copy()
+df_am["city_clean"] = df_am["city"].astype(str).str.strip()
+df_am["job_clean"] = df_am["job_title"].astype(str).str.strip()
+df_am["salary"] = pd.to_numeric(df_am["salary"], errors="coerce")
+df_am = df_am.dropna(subset=["city_clean", "job_clean", "salary"])
+
+# (lon, lat, dx, dy) — ajuste dx/dy se precisar afastar ainda mais alguma caixa
+COORDS_CIDADES = {
+    "Seattle": (-122.3321, 47.6062, -9.0, 7.5),
+    "South San Francisco": (-122.4074, 37.6547, -10.5, -8.5),
+    "Toronto": (-79.3832, 43.6532, 9.0, 6.5),
+    "Southlake": (-97.1331, 32.9412, 3.0, -9.5),
+}
+
+fig = plt.figure(figsize=(15, 9), facecolor="#0f172a")
+proj = ccrs.PlateCarree()
+ax = plt.axes(projection=proj)
+ax.set_facecolor("#0f172a")
+ax.set_extent([-142.0, -52.0, 12.0, 65.0], crs=proj)
+
+ax.add_feature(cfeature.LAND, facecolor="#1e293b", edgecolor="#475569", linewidth=0.7)
+ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
+ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.7)
+ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.5)
+ax.set_title(
+    "Salário por Cargo (job_title) por Cidade — Americas (Norte)",
+    color="#f8fafc", fontsize=13, fontweight="bold", pad=16
+)
+
+fig.canvas.draw()
+
+for cidade, (lon, lat, dx, dy) in COORDS_CIDADES.items():
+    sub = df_am[df_am["city_clean"] == cidade]
+    if sub.empty:
+        continue
+
+    ax.scatter(
+        lon, lat, s=55, color="#38bdf8",
+        edgecolors="#ffffff", linewidth=1.1, transform=proj, zorder=6
+    )
+
+    x_fig, y_fig = fig.transFigure.inverted().transform(ax.transData.transform((lon + dx, lat + dy)))
+    largura_fig = 0.19
+    altura_fig = 0.145
+    x0 = np.clip(x_fig - largura_fig / 2, 0.05, 0.96 - largura_fig)
+    y0 = np.clip(y_fig - altura_fig / 2, 0.11, 0.83 - altura_fig)
+
+    x_city_fig, y_city_fig = fig.transFigure.inverted().transform(ax.transData.transform((lon, lat)))
+    fig.lines.append(
+        plt.Line2D(
+            [x_city_fig, x0 + largura_fig / 2],
+            [y_city_fig, y0 + altura_fig / 2],
+            transform=fig.transFigure,
+            color="#94a3b8", linestyle="--", linewidth=0.9, alpha=0.75, zorder=4
+        )
+    )
+
+    # Fundo branco dentro do plot, com ticks visíveis e bem espaçados
+    ax_in = fig.add_axes([x0, y0, largura_fig, altura_fig], facecolor="#ffffff", zorder=7)
+
+    jobs = sorted(sub["job_clean"].unique())
+    grupos_sal = [sub.loc[sub["job_clean"] == j, "salary"].values for j in jobs]
+    contagens = [len(g) for g in grupos_sal]
+
+    bp = ax_in.boxplot(
+        grupos_sal,
+        patch_artist=True,
+        widths=0.5,
+        showfliers=True,
+        flierprops=dict(
+            marker="o", markerfacecolor="#ea580c",
+            markersize=3.0, markeredgecolor="none", alpha=0.9
+        ),
+        medianprops=dict(color="#0f172a", linewidth=1.3),
+        whiskerprops=dict(color="#334155", linewidth=0.9),
+        capprops=dict(color="#334155", linewidth=0.9),
+    )
+    for patch in bp["boxes"]:
+        patch.set_facecolor("#38bdf8")
+        patch.set_alpha(0.85)
+        patch.set_edgecolor("#0f172a")
+        patch.set_linewidth(0.9)
+
+    # Eixo Y: valores legíveis à esquerda da caixa branca
+    ax_in.tick_params(
+        axis="y", which="both", labelleft=True, left=True,
+        labelsize=7.2, labelcolor="#f8fafc", color="#cbd5e1", length=3, pad=4
+    )
+
+    # Eixo X: cargos visíveis abaixo da caixa branca
+    ax_in.set_xticks(range(1, len(jobs) + 1))
+    ax_in.set_xticklabels(
+        [j[:14] for j in jobs],
+        rotation=30, ha="right", va="top",
+        fontsize=7.0, color="#f8fafc", fontweight="medium"
+    )
+    ax_in.tick_params(
+        axis="x", which="both", labelbottom=True, bottom=True,
+        length=3, pad=2, color="#cbd5e1"
+    )
+
+    # Bolinhas com n para cada cargo ACIMA do limite superior do plot (y > 1.0 no eixo)
+    y_bolinha_axes = 1.13
+    for idx_j, n_val in enumerate(contagens, start=1):
+        ax_in.scatter(
+            idx_j, y_bolinha_axes,
+            transform=ax_in.get_xaxis_transform(),
+            s=175, color="#f97316", edgecolors="#ffffff", linewidth=0.9,
+            zorder=12, clip_on=False
+        )
+        ax_in.text(
+            idx_j, y_bolinha_axes, str(n_val),
+            transform=ax_in.get_xaxis_transform(),
+            color="#ffffff", fontsize=6.8, fontweight="bold",
+            ha="center", va="center", zorder=13, clip_on=False
+        )
+
+    for spine in ["top", "right"]:
+        ax_in.spines[spine].set_visible(False)
+    for spine in ["bottom", "left"]:
+        ax_in.spines[spine].set_color("#94a3b8")
+        ax_in.spines[spine].set_linewidth(0.9)
+
+    # Nome da cidade embaixo dos rótulos do eixo X
+    ax_in.text(
+        0.5, -0.58, cidade, transform=ax_in.transAxes,
+        color="#38bdf8", fontsize=8.5, fontweight="bold",
+        ha="center", va="top", clip_on=False
+    )
+
+out_dir = base_dir / "output"
+out_dir.mkdir(exist_ok=True)
+fig.savefig(out_dir / "05_mapa_boxplots_americas.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+plt.show()
+plt.close(fig)
