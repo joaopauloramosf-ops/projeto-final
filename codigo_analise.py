@@ -2,34 +2,53 @@ from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 
+######################################################################################
+# Query 1: Análise Salarial por Cargo
+######################################################################################
+
+'''
+Aqui estamos carregando o arquivo CSV "query_1.csv" e realizando uma análise exploratória 
+de dados (EDA) simples, incluindo estatísticas básicas e visualizações gráficas.
+'''
+
+# Ajustando a busca do arquivo CSV para qualquer endereçamento do arquivo, 
+# seja no mesmo diretório ou em outro local e a sua importação para o DataFrame do Pandas.
+# aqui, também o header do CSV é lido e os nomes das colunas são convertidos para minúsculas 
+# e sem espaços extras.
+
 base_dir = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 csv_path = base_dir / "query_1.csv"
 
 df_q1 = pd.read_csv(csv_path)
 df_q1.columns = df_q1.columns.str.strip().str.lower()
 
-#1. Conversão da coluna "salary" para numérico, tratando valores inválidos como NaN
+#1. Convertendo a coluna "salary" para numérico, tratando valores inválidos como NaN
 df_q1["salary"] = pd.to_numeric(df_q1["salary"], errors="coerce")
 
 # 2. Análise Exploratória de Dados (EDA) simples
 print("=== DIMENSÕES (linhas, colunas) ===")
 print(df_q1.shape)
+print("")
 
 print("\n=== TIPOS DE DADOS ===")
 print(df_q1.dtypes)
+print("")
 
 print("\n=== VALORES AUSENTES (NULOS) POR COLUNA ===")
 print(df_q1.isna().sum())
+print("")
 
 print("\n=== PRIMEIRAS LINHAS ===")
 print(df_q1.head())
+print("")
 
-# 3. Estatísticas básicas (média, mediana, mínimo, máximo)
+# 3. Estatísticas básicas dos salários (média, mediana, mínimo, máximo)
 print("\n=== RESUMO GERAL DO SALÁRIO ===")
 resumo_geral = df_q1["salary"].agg(["count", "mean", "median", "min", "max"]).rename(
     index={"count": "n", "mean": "media", "median": "mediana", "min": "minimo", "max": "maximo"}
 )
 print(resumo_geral.round(2))
+print("")
 
 print("\n=== ESTATÍSTICAS POR DEPARTAMENTO E CARGO ===")
 stats_dept_cargo = (
@@ -45,6 +64,7 @@ stats_dept_cargo = (
     .sort_values(by=["department_name", "mediana"], ascending=[True, False])
 )
 print(stats_dept_cargo.round(2).to_string(index=False))
+print("")
 
 print("\n=== ESTATÍSTICAS POR CARGO ===")
 stats_cargo = (
@@ -60,9 +80,12 @@ stats_cargo = (
     .sort_values(by="mediana", ascending=True)
 )
 print(stats_cargo.round(2).to_string(index=False))
+print("")
 
 # 4. Boxplot: salário por cargo com (n=...) ao lado de cada cargo
-# Ordena do menor para o maior n ou mediana; aqui ordenamos pela mediana para facilitar leitura
+# Ordena do menor para o maior n ou mediana; aqui ordenamos pela mediana 
+# para facilitar leitura, e salvar o gráfico em arquivo PNG.
+
 ordem_cargos = stats_cargo["job_title"].tolist()
 contagens_n = dict(zip(stats_cargo["job_title"], stats_cargo["n"]))
 
@@ -86,22 +109,22 @@ ax.set_xlabel("Salário")
 ax.set_ylabel("Cargo (n)")
 ax.grid(axis="x", linestyle="--", alpha=0.5)
 
-
-
-# 5. Salvar o plot em arquivo PNG
 output_dir = base_dir / "output"
 output_dir.mkdir(parents=True, exist_ok=True)
 
-output_path = output_dir / "boxplot_salario_por_cargo.png"
+output_path = output_dir / "01-boxplot_salario_por_cargo.png"
 plt.tight_layout()
 plt.savefig(output_path, dpi=300, bbox_inches="tight")
 plt.show()
 
-# 6. Verificar salários de Sales Representative com comissão
+# 6. Verificar salários de Sales Representative e Sales Manager com comissão
+# Aqui vamos verificar o impacto da comissão no salário total para cargos comissionados, 
+# e como isso afeta a distribuição salarial.
+
 df_q1["commission_pct"] = pd.to_numeric(df_q1["commission_pct"], errors="coerce")
 df_q1["salario_total"] = df_q1["salary"] * (1 + df_q1["commission_pct"].fillna(0))
 
-# 7. Filtra apenas registros que possuem comissão preenchida (ex.: Sales Representative e Sales Manager)
+# 7. Filtra apenas registros de Sales Representative e Sales Manager que possuem comissão
 df_comissao = df_q1[df_q1["commission_pct"].notna()].copy()
 
 stats_comissao = (
@@ -117,6 +140,7 @@ stats_comissao = (
 )
 print("\n=== SALÁRIO COM COMISSÃO (CARGOS COMISSIONADOS) ===")
 print(stats_comissao.round(2).to_string(index=False))
+print("")
 
 # 8. Comparação em pares (Base / Com comissão) para cada cargo comissionado
 cargos_comissionados = stats_comissao["job_title"].tolist()
@@ -142,18 +166,21 @@ ax.boxplot(
     boxprops=dict(facecolor="#A8D5BA", alpha=0.85),
 )
 
-ax.set_title("Salário Base vs. Salário com Comissão — Cargos Comissionados", fontsize=12, fontweight="bold")
+ax.set_title("Salário Base vs. Salário com Comissão — Cargos Comissionados", 
+             fontsize=12, fontweight="bold")
 ax.set_xlabel("Salário")
 ax.grid(axis="x", linestyle="--", alpha=0.5)
 
 # 9. Salvar o plot em arquivo PNG
 plt.tight_layout()
-fig2.savefig(output_dir / "02_boxplot_salario_comissao.png", dpi=300, bbox_inches="tight")
+fig2.savefig(output_dir / "02-boxplot_salario_comissao.png", dpi=300, bbox_inches="tight")
 plt.show()
 plt.close(fig2)
 
 
-# 10. Analisar distribuição de salários por tipo de cargo (Managers, Sales & Representatives, Clerks e Especialistas)
+# 10. Analisar distribuição de salários por tipo de cargo (Managers, Sales & Representatives, 
+# Clerks e Gestores / Analistas) e gerar histogramas separados para cada grupo, com bins 
+# alinhados para facilitar comparação visual.
 
 import numpy as np
 
@@ -166,7 +193,7 @@ def classificar_grupo(cargo):
     elif cargo == "Sales Representative":
         return "Sales Representatives"
     else:
-        return "Especialistas / Outros"
+        return "Gestores / Analistas"
 
 df_q1["grupo_cargo"] = df_q1["job_title"].apply(classificar_grupo)
 
@@ -179,13 +206,14 @@ stats_grupos = (
 )
 print("\n=== ESTATÍSTICAS POR GRUPO DE CARGO ===")
 print(stats_grupos.round(2).to_string(index=False))
+print("")
 
 # 2. Configuração do Histograma (2x2 com bins alinhados)
-ordem_grupos = ["Managers", "Sales Representatives", "Especialistas / Outros", "Clerks"]
+ordem_grupos = ["Managers", "Sales Representatives", "Gestores / Analistas", "Clerks"]
 cores = ["#2b5c8f", "#388e3c", "#f57c00", "#7b1fa2"]
 
-# Bins fixos de 1000 em 1000 (de 2000 a 14000) para facilitar comparação visual
-bins = np.arange(2000, 15000, 1000)
+# Bins fixos de 500 em 500 (de 2000 a 14000) para facilitar comparação visual
+bins = np.arange(1000, 15000, 500)
 
 fig, axes = plt.subplots(2, 2, figsize=(12, 8), sharex=True)
 axes = axes.flatten()
@@ -214,7 +242,7 @@ fig.suptitle("Distribuição Salarial por Grupo de Cargos (Query 1)", fontsize=1
 plt.tight_layout()
 
 # 14. Salvar e exibir
-output_path_hist = output_dir / "03_histograma_grupos_cargos.png"
+output_path_hist = output_dir / "03-histograma_grupos_cargos.png"
 fig.savefig(output_path_hist, dpi=300, bbox_inches="tight")
 plt.show()
 plt.close(fig)
@@ -222,10 +250,15 @@ plt.close(fig)
 
 
 
-########################################################
-# Query 2: Funcionários por região, departamento e cargo
-########################################################
+###########################################################################
+# Query 2: Funcionários por região, salário, departamento e cargo
+###########################################################################
 
+'''
+Aqui estamos carregando o arquivo CSV "query_2.csv" e realizando uma análise exploratória 
+de dados (EDA) simples, incluindo ajustes no DataFrame e estatísticas básicas e visualizações 
+gráficas, da mesma forma que na Query 1.
+'''
 
 base_dir = Path(__file__).resolve().parent
 csv_path = base_dir / "query_2.csv"
@@ -239,15 +272,19 @@ df_q2.columns = df_q2.columns.str.strip().str.lower()
 # --- EDA RÁPIDA (QUERY 2) ---
 print("\n=== SHAPE E TIPOS ===")
 print(df_q2.shape)
+print("")
 print(df_q2.dtypes)
+print("")
 
 print("\n=== VALORES NaN POR COLUNA ===")
 nan_counts = df_q2.isna().sum()
 print(nan_counts[nan_counts > 0] if nan_counts.sum() > 0 else "Nenhum NaN encontrado.")
+print("")
 
 cols_contagem = [
     "department_name",
     "city",
+    "salary",
     "state_province",
     "country_name",
     "region_name",
@@ -269,8 +306,15 @@ if len(num_cols) > 0:
     print(stats.round(2))
 else:
     print("\nNenhuma coluna numérica encontrada para média/mediana/mín/máx.")
+print("")
+
+# Verificação de valores correspondentes entre dados da query_1 e query_2, com base 
+# em nomes e salários, incluindo correspondências aproximadas ou dados únicos.
 
 from difflib import SequenceMatcher
+
+# Montando função para juntar o primeiro nome com o último nome, ou usar o nome completo, 
+# e criar uma coluna de chave para comparação.
 
 def montar_nome_e_salario(df):
     out = df.copy()
@@ -280,10 +324,6 @@ def montar_nome_e_salario(df):
             + " "
             + out["last_name"].fillna("").astype(str).str.strip()
         ).str.replace(r"\s+", " ", regex=True).str.strip()
-    elif "full_name" in out.columns:
-        nome = out["full_name"].fillna("").astype(str).str.strip()
-    elif "employee_name" in out.columns:
-        nome = out["employee_name"].fillna("").astype(str).str.strip()
     elif "first_name" in out.columns:
         nome = out["first_name"].fillna("").astype(str).str.strip()
     elif "last_name" in out.columns:
@@ -310,6 +350,7 @@ q1_fora_q2 = q1[~q1["_nome_key"].isin(nomes_q2)][["_nome_raw", "_sal"]].drop_dup
 print("\n=== 1) NOMES DA QUERY_1 IGUAIS NA QUERY_2 ===")
 print(f"Distintos na query_1: {len(nomes_q1)} | Presentes na query_2: {q1_na_q2['_nome_raw'].nunique()}")
 print(q1_na_q2.to_string(index=False))
+print("")
 
 # 2) Nomes adicionais na query_2 (não estão na query_1)
 adicionais_q2 = q2[~q2["_nome_key"].isin(nomes_q1)][["_nome_raw", "_sal"]].drop_duplicates()
@@ -317,6 +358,7 @@ adicionais_q2 = q2[~q2["_nome_key"].isin(nomes_q1)][["_nome_raw", "_sal"]].drop_
 print("\n=== 2) NOMES ADICIONAIS NA QUERY_2 ===")
 print(f"Total adicionais: {len(adicionais_q2)}")
 print(adicionais_q2.to_string(index=False))
+print("")
 
 # 3) Sem match exato: nomes e salários aparentados
 match_perfeito = pd.merge(
@@ -370,13 +412,15 @@ if not df_aparentados.empty:
     print(df_aparentados.to_string(index=False))
 else:
     print("Nenhum candidato aparentado encontrado.")
+print("")
 
 if not q1_fora_q2.empty:
     print("\n--- Nomes da query_1 ausentes na query_2 ---")
     print(q1_fora_q2.to_string(index=False))
+print("")
 
-    # 5) Tabela única: adicionais da query_2 (#3) + ausentes da query_1 na query_2
-# 5) Tabela única: adicionais da query_2 (#3) + ausentes da query_1 na query_2
+   
+# 5) Tabela com representatividadeúnica: adicionais da query_2 ou da query_1 
 t3_q2 = (
     adicionais_q2[["_nome_raw", "_sal"]]
     .drop_duplicates()
@@ -417,15 +461,17 @@ tabela_unica_5 = pd.concat([t3_q2, t1_fora], ignore_index=True).drop_duplicates(
 print("\n=== 5) TABELA ÚNICA (DIFERENÇAS ENTRE QUERY_1 E QUERY_2) ===")
 print(tabela_unica_5.to_string(index=False))
 
+# 6) Visualização da disposição geográfica dos cargos: mapa com círculos representando 
+# a quantidade de funcionários por região (Americas e Europe)
 
-
+# Importando bibliotecas necessárias para visualização geográfica
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
 
-
-
+# Contagem de dados por region_name
 resumo = df_q2[df_q2["region_name"].isin(["Americas", "Europe"])]["region_name"].value_counts()
 
+# Estabelecendo limites geográficos e cores para cada região
 coords = {
     "Americas": (-98.0, 39.0),
     "Europe": (5.0, 50.0),
@@ -436,6 +482,7 @@ cores = {
 }
 max_val = max(int(resumo.max()), 1) if not resumo.empty else 1
 
+# Criando o mapa no plot com círculos proporcionais à quantidade de funcionários por região
 fig = plt.figure(figsize=(11, 6), facecolor="#0f172a")
 ax = plt.axes(projection=ccrs.PlateCarree())
 ax.set_facecolor("#0f172a")
@@ -446,6 +493,8 @@ ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
 ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.6)
 ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.4)
 
+# Adicionando círculos proporcionais à quantidade de funcionários por região, 
+# com rótulos de quantidade e nome da região
 for regiao, (lon, lat) in coords.items():
     total = int(resumo.get(regiao, 0))
     tamanho = 550 + (total / max_val) * 2200
@@ -470,28 +519,30 @@ ax.set_title("Funcionários por Região — Americas e Europe", color="#f8fafc",
 
 out_dir = base_dir / "output"
 out_dir.mkdir(exist_ok=True)
-fig.savefig(out_dir / "04_mapa_circulos_na_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+fig.savefig(out_dir / "04-mapa_total_cargos_por_regiao.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
 plt.show()
 plt.close(fig)
 
+# 7) Aqui relação de Salário por Cargo, plot distribuido por Cidade — Americas
 
-
-
-
-
+# Filtra Americas e prepara dados por job_title
 df_am = df_q2[df_q2["region_name"].astype(str).str.strip() == "Americas"].copy()
 df_am["city_clean"] = df_am["city"].astype(str).str.strip()
 df_am["job_clean"] = df_am["job_title"].astype(str).str.strip()
 df_am["salary"] = pd.to_numeric(df_am["salary"], errors="coerce")
 df_am = df_am.dropna(subset=["city_clean", "job_clean", "salary"])
 
-# (lon, lat, dx, dy) — ajuste dx/dy se precisar afastar ainda mais alguma caixa
+# Estabelece pontos geográficos (lon, lat, dx, dy) — ajuste dx/dy se precisar 
+# afastar ainda mais alguma caixa
 COORDS_CIDADES = {
     "Seattle": (-122.3321, 47.6062, -9.0, 7.5),
     "South San Francisco": (-122.4074, 37.6547, -10.5, -8.5),
     "Toronto": (-79.3832, 43.6532, 9.0, 6.5),
     "Southlake": (-97.1331, 32.9412, 3.0, -9.5),
 }
+
+# Construção do mapa com caixas de boxplot para cada cidade, representando a 
+# distribuição salarial por cargo
 
 fig = plt.figure(figsize=(15, 9), facecolor="#0f172a")
 proj = ccrs.PlateCarree()
@@ -504,7 +555,7 @@ ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
 ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.7)
 ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.5)
 ax.set_title(
-    "Salário por Cargo (job_title) por Cidade — Americas (Norte)",
+    "Salário por Cargo por Cidade — Americas",
     color="#f8fafc", fontsize=13, fontweight="bold", pad=16
 )
 
@@ -611,11 +662,11 @@ for cidade, (lon, lat, dx, dy) in COORDS_CIDADES.items():
 
 out_dir = base_dir / "output"
 out_dir.mkdir(exist_ok=True)
-fig.savefig(out_dir / "05_mapa_boxplots_americas.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+fig.savefig(out_dir / "05-mapa_boxplots_americas.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
 plt.show()
 plt.close(fig)
 
-#Europa
+# 8) Aqui relação de Salário por Cargo, plot distribuido por Cidade — Europe
 
 # Filtra Europa e prepara dados por job_title
 df_eu = df_q2[df_q2["region_name"].astype(str).str.strip().str.lower() == "europe"].copy()
@@ -749,6 +800,6 @@ for cidade, (lon, lat, dx, dy) in COORDS_CIDADES_EU.items():
 
 out_dir = base_dir / "output"
 out_dir.mkdir(exist_ok=True)
-fig.savefig(out_dir / "06_mapa_boxplots_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+fig.savefig(out_dir / "06-mapa_boxplots_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
 plt.show()
 plt.close(fig)
