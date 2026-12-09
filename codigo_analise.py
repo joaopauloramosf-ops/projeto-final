@@ -614,3 +614,141 @@ out_dir.mkdir(exist_ok=True)
 fig.savefig(out_dir / "05_mapa_boxplots_americas.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
 plt.show()
 plt.close(fig)
+
+#Europa
+
+# Filtra Europa e prepara dados por job_title
+df_eu = df_q2[df_q2["region_name"].astype(str).str.strip().str.lower() == "europe"].copy()
+df_eu["city_clean"] = df_eu["city"].astype(str).str.strip()
+df_eu["job_clean"] = df_eu["job_title"].astype(str).str.strip()
+df_eu["salary"] = pd.to_numeric(df_eu["salary"], errors="coerce")
+df_eu = df_eu.dropna(subset=["city_clean", "job_clean", "salary"])
+
+# (lon, lat, dx, dy) — ajuste dx/dy se quiser afastar ainda mais alguma caixa
+COORDS_CIDADES_EU = {
+    "Oxford": (-1.2577, 51.7520, -7.5, 4.5),
+    "London": (-0.1276, 51.5072, -6.5, -6.5),
+    "Munich": (11.5820, 48.1351, 8.5, 1.5),
+}
+
+fig = plt.figure(figsize=(15, 9), facecolor="#0f172a")
+proj = ccrs.PlateCarree()
+ax = plt.axes(projection=proj)
+ax.set_facecolor("#0f172a")
+ax.set_extent([-14.0, 24.0, 36.0, 61.0], crs=proj)
+
+ax.add_feature(cfeature.LAND, facecolor="#1e293b", edgecolor="#475569", linewidth=0.7)
+ax.add_feature(cfeature.OCEAN, facecolor="#0f172a")
+ax.add_feature(cfeature.COASTLINE, edgecolor="#64748b", linewidth=0.7)
+ax.add_feature(cfeature.BORDERS, edgecolor="#475569", linewidth=0.5)
+ax.set_title(
+    "Salário por Cargo (job_title) por Cidade — Europe",
+    color="#f8fafc", fontsize=13, fontweight="bold", pad=16
+)
+
+fig.canvas.draw()
+
+for cidade, (lon, lat, dx, dy) in COORDS_CIDADES_EU.items():
+    sub = df_eu[df_eu["city_clean"].str.lower() == cidade.lower()]
+    if sub.empty:
+        continue
+
+    ax.scatter(
+        lon, lat, s=55, color="#38bdf8",
+        edgecolors="#ffffff", linewidth=1.1, transform=proj, zorder=6
+    )
+
+    x_fig, y_fig = fig.transFigure.inverted().transform(ax.transData.transform((lon + dx, lat + dy)))
+    largura_fig = 0.19
+    altura_fig = 0.145
+    x0 = np.clip(x_fig - largura_fig / 2, 0.05, 0.96 - largura_fig)
+    y0 = np.clip(y_fig - altura_fig / 2, 0.11, 0.83 - altura_fig)
+
+    x_city_fig, y_city_fig = fig.transFigure.inverted().transform(ax.transData.transform((lon, lat)))
+    fig.lines.append(
+        plt.Line2D(
+            [x_city_fig, x0 + largura_fig / 2],
+            [y_city_fig, y0 + altura_fig / 2],
+            transform=fig.transFigure,
+            color="#94a3b8", linestyle="--", linewidth=0.9, alpha=0.75, zorder=4
+        )
+    )
+
+    # Fundo branco dentro do plot, com ticks visíveis e bem espaçados
+    ax_in = fig.add_axes([x0, y0, largura_fig, altura_fig], facecolor="#ffffff", zorder=7)
+
+    jobs = sorted(sub["job_clean"].unique())
+    grupos_sal = [sub.loc[sub["job_clean"] == j, "salary"].values for j in jobs]
+    contagens = [len(g) for g in grupos_sal]
+
+    bp = ax_in.boxplot(
+        grupos_sal,
+        patch_artist=True,
+        widths=0.5,
+        showfliers=True,
+        flierprops=dict(
+            marker="o", markerfacecolor="#ea580c",
+            markersize=3.0, markeredgecolor="none", alpha=0.9
+        ),
+        medianprops=dict(color="#0f172a", linewidth=1.3),
+        whiskerprops=dict(color="#334155", linewidth=0.9),
+        capprops=dict(color="#334155", linewidth=0.9),
+    )
+    for patch in bp["boxes"]:
+        patch.set_facecolor("#38bdf8")
+        patch.set_alpha(0.85)
+        patch.set_edgecolor("#0f172a")
+        patch.set_linewidth(0.9)
+
+    # Eixo Y: valores legíveis à esquerda da caixa branca
+    ax_in.tick_params(
+        axis="y", which="both", labelleft=True, left=True,
+        labelsize=7.2, labelcolor="#f8fafc", color="#cbd5e1", length=3, pad=4
+    )
+
+    # Eixo X: cargos visíveis abaixo da caixa branca
+    ax_in.set_xticks(range(1, len(jobs) + 1))
+    ax_in.set_xticklabels(
+        [j[:14] for j in jobs],
+        rotation=30, ha="right", va="top",
+        fontsize=7.0, color="#f8fafc", fontweight="medium"
+    )
+    ax_in.tick_params(
+        axis="x", which="both", labelbottom=True, bottom=True,
+        length=3, pad=2, color="#cbd5e1"
+    )
+
+    # Bolinhas com n para cada cargo ACIMA do limite superior do plot (y > 1.0 no eixo)
+    y_bolinha_axes = 1.13
+    for idx_j, n_val in enumerate(contagens, start=1):
+        ax_in.scatter(
+            idx_j, y_bolinha_axes,
+            transform=ax_in.get_xaxis_transform(),
+            s=175, color="#f97316", edgecolors="#ffffff", linewidth=0.9,
+            zorder=12, clip_on=False
+        )
+        ax_in.text(
+            idx_j, y_bolinha_axes, str(n_val),
+            transform=ax_in.get_xaxis_transform(),
+            color="#ffffff", fontsize=6.8, fontweight="bold",
+            ha="center", va="center", zorder=13, clip_on=False
+        )
+
+    for spine in ["top", "right"]:
+        ax_in.spines[spine].set_visible(False)
+    for spine in ["bottom", "left"]:
+        ax_in.spines[spine].set_color("#94a3b8")
+        ax_in.spines[spine].set_linewidth(0.9)
+
+    # Nome da cidade embaixo dos rótulos do eixo X
+    ax_in.text(
+        0.5, -0.58, cidade, transform=ax_in.transAxes,
+        color="#38bdf8", fontsize=8.5, fontweight="bold",
+        ha="center", va="top", clip_on=False
+    )
+
+out_dir = base_dir / "output"
+out_dir.mkdir(exist_ok=True)
+fig.savefig(out_dir / "06_mapa_boxplots_europa.png", dpi=300, bbox_inches="tight", facecolor=fig.get_facecolor())
+plt.show()
+plt.close(fig)
